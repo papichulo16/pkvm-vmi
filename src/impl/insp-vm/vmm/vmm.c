@@ -1,5 +1,8 @@
 #include <errno.h>
 #include <fcntl.h>
+#include <pthread.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <sys/ioctl.h>
 #include <sys/mman.h>
 #include <unistd.h>
@@ -21,6 +24,13 @@
 
 #define GIC_DIST_BASE  0x08000000ULL
 #define GIC_REDIST_BASE 0x080A0000ULL
+
+#define PVM_BRIDGE_INTID 0x20
+
+struct vmm_irq_ctx {
+  msgq_t* q;
+  int vm_fd;
+};
 
 struct vmm_device devices[] = {
   {
@@ -56,7 +66,26 @@ static void vmm_handle_mmio_exit(msgq_t* q, struct kvm_run* run) {
   }
 }
 
-static int vmm_handle_vm_exit(msgq_t* q, struct kvm_run* run) {
+static void* vmm_irq_thread(void* arg) {
+
+  struct vmm_irq_ctx* ctx = (struct vmm_irq_ctx *) arg;
+  char* msg;
+
+  while (1) {
+
+    msg = msgq_deq(ctx->q);
+    free(msg); // temporary
+    
+    if (kvm_set_irq_line(ctx->vm_fd, PVM_BRIDGE_INTID, 1) < 0)
+      print_err("KVM_IRQ_LINE", -errno);
+
+    kvm_set_irq_line(ctx->vm_fd, PVM_BRIDGE_INTID, 0);
+  }
+
+  return NULL;
+}
+
+static int vmm_handle_vm_exit(msgq_t* q, struct kvm_run* run, int vm_fd) {
 
   switch (run->exit_reason) {
 
@@ -228,6 +257,7 @@ static int vmm_init_pvm_vcpu(int vm_fd) {
 
   kvm_set_reg(vcpu_fd, KVM_REG_PC, PVM_IMG_GPA);
   kvm_set_reg(vcpu_fd, KVM_CORE_REG(sp_el1), PVM_STACK_GPA + PVM_STACK_SIZE);
+  kvm_set_reg(vcpu_fd, KVM_REG_X(0), PVM_STACK_GPA + PVM_STACK_SIZE);
 
   return vcpu_fd;
 }
@@ -252,17 +282,28 @@ void vmm_run_pvm(msgq_t* q, int kvm_fd, int vm_fd) {
 
   int vcpu_fd = vmm_init_pvm_vcpu(vm_fd);
   struct kvm_run* run = vmm_init_pvm_run_obj(kvm_fd, vcpu_fd);
+  struct vmm_irq_ctx ctx = { .q = q, .vm_fd = vm_fd };
+  pthread_t irq_tid;
 
   if (pvm_init_perif(vm_fd))
-    return;
+    goto out;
+
+  pthread_create(&irq_tid, NULL, vmm_irq_thread, &ctx);
 
   print("running...\n");
 
-  while(1) {
+  while (1) {
 
     kvm_run_vcpu(vcpu_fd);
-    if (vmm_handle_vm_exit(q, run))
-      return;
+
+    if (vmm_handle_vm_exit(q, run, vm_fd))
+      break;
   }
+
+  pthread_cancel(irq_tid);
+  pthread_join(irq_tid, NULL);
+
+out:
+  return;
 }
 

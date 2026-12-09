@@ -128,3 +128,13 @@ long kvm_get_reg(int vcpu_fd, unsigned long id, unsigned long *val) {
 	return ioctl(vcpu_fd, KVM_GET_ONE_REG, (unsigned long)&reg);
 }
 
+
+long kvm_set_irq_line(int vm_fd, unsigned int intid, int level) {
+
+	struct kvm_irq_level irq = {
+		.irq = (KVM_ARM_IRQ_TYPE_SPI << KVM_ARM_IRQ_TYPE_SHIFT) | intid,
+		.level = level,
+	};
+
+	return ioctl(vm_fd, KVM_IRQ_LINE, (unsigned long)&irq);
+}

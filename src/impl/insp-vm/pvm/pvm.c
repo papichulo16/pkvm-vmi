@@ -1,9 +1,16 @@
 __asm__(".include \"pvm_asm.inc\"\n");
 
+#include <stddef.h>
+#include "gic.h"
+#include "bridge.h"
 
-#define GICD_BASE  0x08000000UL
-#define GICR_BASE  0x080A0000UL
 #define BRIDGE_BASE 0x67000000UL
+#define ISR_TABLE_MAX 8
+
+static void (* isr_table[])(void *) = {
+  [0 ... ISR_TABLE_MAX] = NULL,
+  [BRIDGE_IRQ] = bridge_isr_handler,
+};
 
 static void arm64_disable_dcache(void) {
     unsigned long sctlr;
@@ -21,9 +28,25 @@ static void arm64_disable_dcache(void) {
 }
 
 void sync_handler(void* sp) {}
-void irq_handler(void* sp) {}
 void fiq_handler(void* sp) {}
 void serror_handler(void* sp) {}
+
+void irq_handler(void* sp) {
+
+  unsigned int irq = gic_read_irq();
+  unsigned int isr_idx = irq - 0x20;
+
+  if (isr_idx > ISR_TABLE_MAX)
+    goto end;
+
+  if (!isr_table[isr_idx])
+    goto end;
+
+  (isr_table[isr_idx])(sp);
+
+end:
+  gic_eoi(irq);
+}
 
 // https://wiki.osdev.org/AArch64_Exceptions
 static void init_vbar_el1() {
@@ -35,13 +58,13 @@ static void init_vbar_el1() {
   );
 }
 
-static void init_gic() {
-}
-
 static void init_boot() {
 
   init_vbar_el1();
   init_gic();
+
+  // unmask interrupts on the CPU CPSR as well
+  __asm__ __volatile__("msr daifclr, #2" ::: "memory");
 } 
 
 static void __attribute__((noreturn)) idle() {
@@ -52,16 +75,12 @@ static void __attribute__((noreturn)) idle() {
 
 void __attribute__((noreturn, used)) boot_start() {
 
-  static volatile int* mmio = (int *) BRIDGE_BASE;
   int val;
 
   arm64_disable_dcache();
   init_boot();
 
-  for (int i = 0; i < 10; i++)
-    *mmio = i;
-
-  val = *mmio;
+  *((volatile unsigned int *) BRIDGE_BASE) = 67;
 
   idle();
 }

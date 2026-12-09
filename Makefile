@@ -28,7 +28,7 @@ g_pvm_cflags := --target=aarch64-linux-gnu -O2 -static -nostdlib -ffreestanding 
 
 g_utils_src := $(sort $(wildcard $(CURDIR)/src/impl/utils/*.c))
 g_local_src := $(sort $(wildcard $(CURDIR)/src/impl/vmi/usr/*.c))
-g_pvm_src := $(CURDIR)/src/impl/insp-vm/pvm/pvm.c
+g_pvm_src := $(CURDIR)/src/impl/insp-vm/pvm/pvm.c $(filter-out %/pvm.c,$(sort $(wildcard $(CURDIR)/src/impl/insp-vm/pvm/*.c)))
 g_bridge_src := $(sort $(wildcard $(CURDIR)/src/impl/insp-vm/vmm/*.c $(CURDIR)/src/impl/insp-vm/utils/*.c))
 
 g_usr_bin_local := userspace
@@ -53,8 +53,8 @@ insp-vmm: $(g_bridge_src) $(g_utils_src) $(wildcard $(CURDIR)/src/intf/insp-vm/v
 
 # pvm.o is a flat binary, not an ELF: insp-vmm copies it byte for byte to guest
 # address 0, so the first instruction has to be the first byte of the file
-pvm.o: $(g_pvm_src)
-	clang $(g_pvm_cflags) -I src/impl/insp-vm/pvm -Wl,--image-base=0 -Wl,-Ttext=0 -Wl,-e,0 -Wl,--build-id=none -o $@.elf $<
+pvm.o: $(g_pvm_src) $(wildcard $(CURDIR)/src/intf/insp-vm/pvm/*.h)
+	clang $(g_pvm_cflags) -I src/impl/insp-vm/pvm -I src/intf/insp-vm/pvm -Wl,--image-base=0 -Wl,-Ttext=0 -Wl,-e,0 -Wl,--build-id=none -o $@.elf $(g_pvm_src)
 	llvm-objcopy -O binary -j .text $@.elf $@
 	rm -f $@.elf
 

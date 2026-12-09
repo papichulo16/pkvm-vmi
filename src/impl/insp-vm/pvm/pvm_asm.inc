@@ -43,6 +43,7 @@
 .text
 .global _start
 reset:
+    mov sp, x0
     b boot_start
 
 // https://wiki.osdev.org/AArch64_Exceptions

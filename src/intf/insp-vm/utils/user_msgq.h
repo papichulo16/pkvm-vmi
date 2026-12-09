@@ -16,9 +16,10 @@ struct msgq {
   size_t tail;
 
   sem_t* sem;
+  sem_t* items;
 };
 
-char* msgq_deq(msgq_t* q); // non blocking
+char* msgq_deq(msgq_t* q); // blocking
 void msgq_enq(msgq_t* q, char* data); // should call strdup on data
 
 msgq_t* msgq_init(size_t size);

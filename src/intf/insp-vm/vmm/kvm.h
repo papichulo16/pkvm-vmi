@@ -17,6 +17,8 @@ long kvm_run_vcpu(int vcpu_fd);
 long kvm_set_reg(int vcpu_fd, unsigned long id, unsigned long val);
 long kvm_get_reg(int vcpu_fd, unsigned long id, unsigned long *val);
 
+long kvm_set_irq_line(int vm_fd, unsigned int intid, int level);
+
 #define KVM_CORE_REG(name) \
 	(KVM_REG_ARM64 | KVM_REG_SIZE_U64 | KVM_REG_ARM_CORE | \
 	 KVM_REG_ARM_CORE_REG(name))

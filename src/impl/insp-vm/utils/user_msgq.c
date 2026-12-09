@@ -23,8 +23,7 @@ char* msgq_deq(msgq_t* q) {
 
   char* ret; 
 
-  if (q->head == q->tail)
-    return NULL;
+  sem_wait(q->items);
 
   ret = q->queue[q->head];
   q->head = (q->head + 1) % q->qsize;
@@ -39,6 +38,8 @@ void msgq_enq(msgq_t* q, char* data) {
 
   q->queue[q->tail] = strdup(data);
   q->tail = (q->tail + 1) % q->qsize;
+
+  sem_post(q->items);
 }
 
 msgq_t* msgq_init(size_t size) {
@@ -50,8 +51,10 @@ msgq_t* msgq_init(size_t size) {
   q->head = 0;
   q->tail = 0;
   q->sem = msgq_malloc(sizeof(sem_t));
+  q->items = msgq_malloc(sizeof(sem_t));
 
   sem_init(q->sem, 0, size);
+  sem_init(q->items, 0, 0);
 
   return q;
 }
@@ -59,8 +62,10 @@ msgq_t* msgq_init(size_t size) {
 void msgq_free(msgq_t* q) {
 
   sem_destroy(q->sem);
+  sem_destroy(q->items);
 
   free(q->sem);
+  free(q->items);
   free(q->queue);
   free(q);
 }
