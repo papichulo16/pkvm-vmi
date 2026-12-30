@@ -155,6 +155,8 @@ static bool pvm_hvc_hook(struct kvm_vcpu* vcpu, u64* exit_code) {
 
   if (cpu_reg(&vcpu->arch.ctxt, 0) != PVM_HVC_ID)
     ret = g_orig_pvm_hvc(vcpu, exit_code);
+  else
+    pkvmi_pvm_hvc(&vcpu->arch.ctxt);
 
   return ret;
 }
@@ -169,7 +171,9 @@ static void hook_pvm_hvc(void) {
   ops->fixmap_unmap();
 }
 
-void pkvmi_hvc(struct kvm_cpu_context *ctx) {
+void pkvmi_hvc(struct kvm_cpu_context *ctx) {}
+
+void pkvmi_pvm_hvc(struct kvm_cpu_context *ctx) {
 
   switch (cpu_reg(ctx, 1)) {
 
@@ -246,7 +250,7 @@ void pkvmi_hvc(struct kvm_cpu_context *ctx) {
       break;
   }
 
-  cpu_reg(ctx, 1) = 67;
+  cpu_reg(ctx, 0) = 69;
 }
 
 int pkvmi_init(struct pkvm_module_ops* _ops) {

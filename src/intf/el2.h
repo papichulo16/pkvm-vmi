@@ -3,6 +3,8 @@ extern struct pkvm_module_ops* ops;
 extern void* shared_page;
 extern void* kimage_voff;
 
+void pkvmi_pvm_hvc(struct kvm_cpu_context *ctx);
+
 void host_el2_reg_dump(void* dst_page);
 int host_el2_read_va(void* dst_page, unsigned long va);
 int host_el2_read_pa(void* dst_page, void* pa);

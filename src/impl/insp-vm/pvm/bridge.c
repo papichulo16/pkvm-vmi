@@ -27,7 +27,7 @@ void bridge_isr_handler(void* sp) {
 
   bridge_copy((char *) BRIDGE_BASE);
   
-  if (do_hvc(67) == 67)
+  if (do_pkvmi_hvc(0, 0) == 69)
     bridge_copy("it worked");
   else
     bridge_copy("no bueno");

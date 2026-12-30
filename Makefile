@@ -3,7 +3,7 @@ LLVM ?= 1
 
 # local  : pkvmi.ko + `userspace`, the CLI that talks to /dev/pkvmi directly
 # bridge : pkvmi.ko + `insp-vmm`, a host VMM that runs the inspection pVM
-PKVMI_MODE ?= local
+PKVMI_MODE ?= bridge
 
 ifeq ($(filter $(PKVMI_MODE),local bridge),)
 $(error PKVMI_MODE must be local or bridge, got '$(PKVMI_MODE)')

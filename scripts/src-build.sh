@@ -7,7 +7,7 @@ set -euo pipefail
 g_here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 g_bins=(-b userspace)
 
-export PKVMI_MODE=${PKVMI_MODE:-local}
+export PKVMI_MODE=${PKVMI_MODE:-bridge}
 
 if [[ $PKVMI_MODE = bridge ]]; then
 	g_bins=(-b insp-vmm -b pvm.o)
