@@ -56,7 +56,7 @@ static unsigned long pkvmi_init_hvc(void) {
   if (!shared_page)
     goto end;
 
-  ret = pkvm_el2_mod_call(pkvmi_hvc, PKVMI_INIT, kimage_voffset, pkvm_vm_table_pa, page_to_pfn(shared_page));
+  ret = pkvm_el2_mod_call(pkvmi_hvc, PKVMI_INIT, page_to_pfn(shared_page));
 
   if (ret) {
     __free_page(shared_page);

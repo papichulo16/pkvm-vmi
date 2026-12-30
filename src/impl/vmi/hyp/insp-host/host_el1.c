@@ -59,7 +59,7 @@ out:
   return va;
 }
 
-void host_el1_tmp_unmap(void) {
+static void host_el1_tmp_unmap(void) {
 
   unsigned long* root;
 
@@ -74,7 +74,7 @@ void host_el1_tmp_unmap(void) {
   el2_tlb_flush();
 }
 
-int el2_pt_va_to_pa(phys_addr_t root_pa, int levels, unsigned long va, phys_addr_t* pa) {
+static int el2_pt_va_to_pa(phys_addr_t root_pa, int levels, unsigned long va, phys_addr_t* pa) {
 
   int shift = PAGE_SHIFT + 9 * (levels - 1);
   phys_addr_t table_pa = root_pa & ADDR_MASK_47_12;

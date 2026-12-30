@@ -1,5 +1,6 @@
 #include "bridge.h"
 #include "gic.h"
+#include "hvc.h"
 
 #define BRIDGE_BASE 0x67000000UL
 
@@ -25,6 +26,12 @@ static void bridge_buf_print() {
 void bridge_isr_handler(void* sp) {
 
   bridge_copy((char *) BRIDGE_BASE);
+  
+  if (do_hvc(67) == 67)
+    bridge_copy("it worked");
+  else
+    bridge_copy("no bueno");
+
   bridge_buf_print();
 
   gic_unmask_irq(BRIDGE_IRQ);

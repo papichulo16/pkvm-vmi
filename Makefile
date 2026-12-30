@@ -24,7 +24,7 @@ g_usr_crt_end := $(MUSL)/lib/libc.a $(RT_BUILTINS) $(MUSL)/lib/crtn.o
 
 # the pVM guest has no OS under it, so it stays freestanding
 g_pvm_cflags := --target=aarch64-linux-gnu -O2 -static -nostdlib -ffreestanding \
-	-fno-builtin -fno-stack-protector -fno-zero-initialized-in-bss -fuse-ld=lld -isystem $(KDIR)/usr/include
+	-fno-builtin -fno-stack-protector -fno-zero-initialized-in-bss -mgeneral-regs-only -fuse-ld=lld -isystem $(KDIR)/usr/include
 
 g_utils_src := $(sort $(wildcard $(CURDIR)/src/impl/utils/*.c))
 g_local_src := $(sort $(wildcard $(CURDIR)/src/impl/vmi/usr/*.c))
@@ -55,7 +55,7 @@ insp-vmm: $(g_bridge_src) $(g_utils_src) $(wildcard $(CURDIR)/src/intf/insp-vm/v
 # address 0, so the first instruction has to be the first byte of the file
 pvm.o: $(g_pvm_src) $(wildcard $(CURDIR)/src/intf/insp-vm/pvm/*.h)
 	clang $(g_pvm_cflags) -I src/impl/insp-vm/pvm -I src/intf/insp-vm/pvm -Wl,--image-base=0 -Wl,-Ttext=0 -Wl,-e,0 -Wl,--build-id=none -o $@.elf $(g_pvm_src)
-	llvm-objcopy -O binary -j .text -j .data $@.elf $@
+	llvm-objcopy -O binary -j .text -j .rodata -j .data $@.elf $@
 	rm -f $@.elf
 
 clean:

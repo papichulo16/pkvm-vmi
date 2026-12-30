@@ -7,8 +7,6 @@
 #include "pkvmi_regs.h"
 
 struct file;
-extern void* pkvm_vm_table_pa;
-extern void* kimage_voff;
 
 #define IOCTL_MSG_LEN 0x1000
 
@@ -22,7 +20,6 @@ extern void* kimage_voff;
 
 long pkvmi_ioctl(struct file *file, unsigned int cmd, unsigned long arg);
 unsigned long pkvm_driver_init(void);
-unsigned long vm_table_pa_find(void);
 void pkvmi_log_err(unsigned long ret);
 
 #endif

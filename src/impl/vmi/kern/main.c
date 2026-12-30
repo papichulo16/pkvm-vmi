@@ -29,8 +29,6 @@ static int __init pkvmi_init(void) {
   if (ret)
     goto end;
 
-  pkvmi_log_err(vm_table_pa_find());
-
   err = misc_register(&g_pkvmi_misc);
   ret = PKVMI_ERR(PKVMI_ERR_MISC_REGISTER, err);
   pkvmi_log_err(ret);

@@ -9,20 +9,17 @@ struct pkvm_module_ops* ops;
 
 static void** p_vm_table;
 static void* vm_table;
+static void** pvm_exit_handlers;
 void* kimage_voff;
 
 void* shared_page;
 static u64 shared_pfn;
 
-static unsigned long find_vm_table_hva(void* vm_table_pa) {
+static u8 g_sym_page[PAGE_SIZE];
 
-  unsigned long ret = PKVMI_ERR(PKVMI_ERR_VM_TABLE_PA, -EFAULT);
+static unsigned long find_vm_table_hva(void) {
 
-  if (!vm_table_pa)
-    goto end;
-
-  p_vm_table = (void **) ops->hyp_va((phys_addr_t) vm_table_pa);
-  ret = PKVMI_ERR(PKVMI_ERR_VM_TABLE_HVA, -EFAULT);
+  unsigned long ret = PKVMI_ERR(PKVMI_ERR_VM_TABLE_HVA, -EFAULT);
 
   if (!p_vm_table)
     goto end;
@@ -72,19 +69,79 @@ end:
   return ret;
 }
 
-static unsigned long pkvmi_init_globals(void* el1_kbase, void* vm_table_pa, u64 pfn) {
+static unsigned long pkvmi_init_globals(u64 pfn) {
 
-  unsigned long ret = find_vm_table_hva(vm_table_pa);
+  unsigned long ret = find_vm_table_hva();
 
   if (ret)
     goto end;
-
-  kimage_voff = el1_kbase;
 
   ret = share_page(pfn);
 
 end:
   return ret;
+}
+
+static int find_sym_va(const char* name, unsigned long* va) {
+
+  *va = sym_find_kallsyms_symbol(name);
+
+  return *va ? 0 : -ENOENT;
+}
+
+static int read_kimage_voff(void) {
+
+  unsigned long va;
+  int ret = find_sym_va("kimage_voffset", &va);
+
+  if (ret)
+    goto end;
+
+  ret = host_el1_read_va(g_sym_page, va);
+
+  if (ret)
+    goto end;
+
+  kimage_voff = *(void **) (g_sym_page + (va & ~PAGE_MASK));
+
+end:
+  return ret;
+}
+
+static int find_sym_hva(const char* name, void*** hva) {
+
+  unsigned long va;
+  int ret = find_sym_va(name, &va);
+
+  if (ret)
+    goto end;
+
+  *hva = ops->hyp_va(va - (unsigned long) kimage_voff);
+
+end:
+  return ret;
+}
+
+static int init_sym_search() {
+
+  int ret = sym_find_kallsyms();
+
+  if (ret)
+    goto end;
+
+  ret = read_kimage_voff();
+
+  if (ret)
+    goto end;
+
+  ret = find_sym_hva("__kvm_nvhe_vm_table", &p_vm_table);
+
+  if (ret)
+    goto end;
+
+  ret = find_sym_hva("__kvm_nvhe_pvm_exit_handlers", &pvm_exit_handlers);
+
+
 }
 
 void pkvmi_hvc(struct kvm_cpu_context *ctx) {
@@ -93,7 +150,7 @@ void pkvmi_hvc(struct kvm_cpu_context *ctx) {
 
     case PKVMI_INIT:
 
-      cpu_reg(ctx, 1) = pkvmi_init_globals((void *) cpu_reg(ctx, 2), (void *) cpu_reg(ctx, 3), cpu_reg(ctx, 4));
+      cpu_reg(ctx, 1) = pkvmi_init_globals(cpu_reg(ctx, 2));
       break;
 
     case PKVMI_REG_DUMP:
@@ -163,12 +220,18 @@ void pkvmi_hvc(struct kvm_cpu_context *ctx) {
       cpu_reg(ctx, 1) = 1;
       break;
   }
+
+  cpu_reg(ctx, 1) = 67;
 }
 
 int pkvmi_init(struct pkvm_module_ops* _ops) {
 
-  ops = _ops;
+  int ret;
 
-  return 0;
+  ops = _ops;
+  ret = init_sym_search();
+
+end:
+  return ret;
 }
 

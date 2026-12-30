@@ -6,12 +6,8 @@
 static const char* const g_err_msgs[PKVMI_ERR_NR] = {
   [PKVMI_ERR_EL2_LOAD] = "el2 load",
   [PKVMI_ERR_HVC_REGISTER] = "hvc register",
-  [PKVMI_ERR_KPROBE] = "kprobe",
-  [PKVMI_ERR_KIMAGE_VOFF] = "kimage_voffset lookup",
-  [PKVMI_ERR_VM_TABLE_SYM] = "vm_table lookup",
   [PKVMI_ERR_MISC_REGISTER] = "misc register",
   [PKVMI_ERR_SHARED_ALLOC] = "shared page alloc",
-  [PKVMI_ERR_VM_TABLE_PA] = "el2 vm_table pa",
   [PKVMI_ERR_VM_TABLE_HVA] = "el2 vm_table hva",
   [PKVMI_ERR_VM_TABLE_PTR] = "el2 vm_table ptr",
   [PKVMI_ERR_SHARE_BUSY] = "el2 share busy",
