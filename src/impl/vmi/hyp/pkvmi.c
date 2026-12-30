@@ -7,6 +7,7 @@
 
 #define PVM_HVC_ID 67
 #define EC_HVC64 0x16
+#define PAR_PA_MASK GENMASK_ULL(47, 12)
 
 struct pkvm_module_ops* ops;
 
@@ -16,8 +17,7 @@ static void** pvm_exit_handlers;
 static bool (*g_orig_pvm_hvc)(struct kvm_vcpu*, u64*);
 void* kimage_voff;
 
-void* shared_page;
-static u64 shared_pfn;
+static unsigned long g_shared_va;
 
 static u8 g_sym_page[PAGE_SIZE];
 
@@ -41,46 +41,56 @@ end:
   return ret;
 }
 
-static unsigned long share_page(u64 pfn) {
+static void* pvm_page_map(unsigned long va) {
 
-  unsigned long ret = PKVMI_ERR(PKVMI_ERR_SHARE_BUSY, -EBUSY);
-  void * page;
-  int err;
+  unsigned long par = read_sysreg(par_el1);
+  unsigned long res;
+  void* page = NULL;
 
-  if (shared_page)
+  if (!va)
     goto end;
 
-  err = ops->host_share_hyp(pfn);
-  ret = PKVMI_ERR(PKVMI_ERR_HOST_SHARE, err);
+  asm volatile("at s12e1w, %0\n\t"
+               "isb" :: "r" (va));
 
-  if (err)
+  res = read_sysreg(par_el1);
+  write_sysreg(par, par_el1);
+
+  if (res & SYS_PAR_EL1_F)
     goto end;
 
-  page = ops->hyp_va((phys_addr_t) pfn << PAGE_SHIFT);
-	err = ops->pin_shared_mem(page, page + PAGE_SIZE);
-  ret = PKVMI_ERR(PKVMI_ERR_PIN_SHARED, err);
-
-  if (err) {
-		ops->host_unshare_hyp(pfn);
-		goto end;
-	}
-
-  shared_page = page;
-	shared_pfn = pfn;
-  ret = PKVMI_OK;
+  page = ops->fixmap_map(res & PAR_PA_MASK);
 
 end:
-  return ret;
+  return page;
 }
 
-static unsigned long pkvmi_init_globals(u64 pfn) {
+static void pvm_page_unmap(void* page) {
 
-  unsigned long ret = find_vm_table_hva();
+  if (!page)
+    return;
 
-  if (ret)
+  ops->flush_dcache_to_poc(page, PAGE_SIZE);
+  ops->fixmap_unmap();
+}
+
+static int pvm_page_init(unsigned long va) {
+
+  int ret = -EINVAL;
+  void* page;
+
+  if (va & ~PAGE_MASK)
     goto end;
 
-  ret = share_page(pfn);
+  page = pvm_page_map(va);
+  ret = -EFAULT;
+
+  if (!page)
+    goto end;
+
+  pvm_page_unmap(page);
+  g_shared_va = va;
+  ret = 0;
 
 end:
   return ret;
@@ -175,11 +185,16 @@ void pkvmi_hvc(struct kvm_cpu_context *ctx) {}
 
 void pkvmi_pvm_hvc(struct kvm_cpu_context *ctx) {
 
+  void* shared_page = NULL;
+
+  if (cpu_reg(ctx, 1) != PKVMI_INIT)
+    shared_page = pvm_page_map(g_shared_va);
+
   switch (cpu_reg(ctx, 1)) {
 
     case PKVMI_INIT:
 
-      cpu_reg(ctx, 1) = pkvmi_init_globals(cpu_reg(ctx, 2));
+      cpu_reg(ctx, 1) = pvm_page_init(cpu_reg(ctx, 2));
       break;
 
     case PKVMI_REG_DUMP:
@@ -236,12 +251,7 @@ void pkvmi_pvm_hvc(struct kvm_cpu_context *ctx) {
 
     case PKVMI_READ_VA_EL1:
 
-      if (!shared_page) {
-        cpu_reg(ctx, 1) = 1;
-        break;
-      }
-
-      cpu_reg(ctx, 1) = host_el1_read_va(shared_page, cpu_reg(ctx, 2));
+      cpu_reg(ctx, 1) = 1;
       break;
 
     default:
@@ -249,6 +259,9 @@ void pkvmi_pvm_hvc(struct kvm_cpu_context *ctx) {
       cpu_reg(ctx, 1) = 1;
       break;
   }
+
+  pvm_page_unmap(shared_page);
+  cpu_reg(ctx, 0) = cpu_reg(ctx, 1);
 }
 
 int pkvmi_init(struct pkvm_module_ops* _ops) {
@@ -257,6 +270,11 @@ int pkvmi_init(struct pkvm_module_ops* _ops) {
 
   ops = _ops;
   ret = init_sym_search();
+
+  if (ret)
+    goto end;
+
+  ret = PKVMI_ERR_ERRNO(find_vm_table_hva());
 
   if (ret)
     goto end;

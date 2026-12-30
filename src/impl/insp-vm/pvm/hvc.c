@@ -1,6 +1,10 @@
 #include "hvc.h"
+#include "pkvmi_args.h"
 
 #define PKVMI_HVC_ID 67
+#define PAGE_SIZE 0x1000
+
+static unsigned long g_shared_page[PAGE_SIZE / sizeof(unsigned long)] __attribute__((aligned(PAGE_SIZE)));
 
 long do_hvc(unsigned long num, unsigned long arg1, unsigned long arg2) {
 
@@ -24,3 +28,15 @@ long do_pkvmi_hvc(unsigned long cmd, unsigned long arg) {
   return do_hvc(PKVMI_HVC_ID, cmd, arg);
 }
 
+long pkvmi_page_init(void) {
+
+  *(volatile unsigned long *) g_shared_page = 0;
+
+  return do_pkvmi_hvc(PKVMI_INIT, (unsigned long) g_shared_page);
+}
+
+void pkvmi_page_copy(void* dst) {
+
+  for (unsigned long i = 0; i < PAGE_SIZE / sizeof(unsigned long); i++)
+    ((unsigned long *) dst)[i] = g_shared_page[i];
+}

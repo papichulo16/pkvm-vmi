@@ -7,7 +7,6 @@
 #include "print.h"
 
 #define BRIDGE_BASE 0x67000000UL
-#define PKVMI_HVC_OK 69
 
 char g_bridge_buf[BRIDGE_BUF_SIZE];
 
@@ -41,7 +40,15 @@ void print(const char* str) {
 
 long cli_exec_cmd(int cmd, void* page) {
 
-  return do_pkvmi_hvc(cmd, *(unsigned long *) page) == PKVMI_HVC_OK ? -ENODEV : -EIO;
+  long ret = do_pkvmi_hvc(cmd, *(unsigned long *) page);
+
+  if (ret > 0)
+    ret = -EIO;
+
+  if (!ret)
+    pkvmi_page_copy(page);
+
+  return ret;
 }
 
 void bridge_isr_handler(void* sp) {

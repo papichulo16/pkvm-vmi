@@ -50,13 +50,13 @@ module:
 userspace: $(g_local_src) $(g_cli_src) $(g_utils_src) $(wildcard $(CURDIR)/src/intf/*.h $(CURDIR)/src/intf/cli/*.h $(CURDIR)/src/intf/utils/*.h)
 	clang $(g_usr_cflags) -I src/intf -I src/intf/cli -I src/intf/utils -o $@ $(g_usr_crt_begin) $(g_local_src) $(g_cli_src) $(g_utils_src) $(g_usr_crt_end)
 
-insp-vmm: $(g_bridge_src) $(g_utils_src) $(wildcard $(CURDIR)/src/intf/insp-vm/vmm/*.h $(CURDIR)/src/intf/insp-vm/utils/*.h $(CURDIR)/src/intf/utils/*.h)
-	clang $(g_usr_cflags) -I src/intf -I src/intf/insp-vm/vmm -I src/intf/insp-vm/utils -I src/intf/utils -o $@ $(g_usr_crt_begin) $(g_bridge_src) $(g_utils_src) $(g_usr_crt_end)
+insp-vmm: $(g_bridge_src) $(g_utils_src) $(wildcard $(CURDIR)/src/intf/insp/vmm/*.h $(CURDIR)/src/intf/insp/utils/*.h $(CURDIR)/src/intf/utils/*.h)
+	clang $(g_usr_cflags) -I src/intf -I src/intf/insp/vmm -I src/intf/insp/utils -I src/intf/utils -o $@ $(g_usr_crt_begin) $(g_bridge_src) $(g_utils_src) $(g_usr_crt_end)
 
 # pvm.o is a flat binary, not an ELF: insp-vmm copies it byte for byte to guest
 # address 0, so the first instruction has to be the first byte of the file
-pvm.o: $(g_pvm_src) $(wildcard $(CURDIR)/src/intf/*.h $(CURDIR)/src/intf/cli/*.h $(CURDIR)/src/intf/utils/*.h $(CURDIR)/src/intf/insp-vm/pvm/*.h)
-	clang $(g_pvm_cflags) -I src/impl/insp-vm/pvm -I src/intf/insp-vm/pvm -I src/intf -I src/intf/cli -I src/intf/utils -Wl,--image-base=0 -Wl,-Ttext=0 -Wl,-e,0 -Wl,--build-id=none -o $@.elf $(g_pvm_src)
+pvm.o: $(g_pvm_src) $(wildcard $(CURDIR)/src/intf/*.h $(CURDIR)/src/intf/cli/*.h $(CURDIR)/src/intf/utils/*.h $(CURDIR)/src/intf/insp/pvm/*.h)
+	clang $(g_pvm_cflags) -I src/impl/insp-vm/pvm -I src/intf/insp/pvm -I src/intf -I src/intf/cli -I src/intf/utils -Wl,--image-base=0 -Wl,-Ttext=0 -Wl,-e,0 -Wl,--build-id=none -o $@.elf $(g_pvm_src)
 	llvm-objcopy -O binary -j .text -j .rodata -j .data $@.elf $@
 	rm -f $@.elf
 

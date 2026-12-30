@@ -4,6 +4,8 @@ __asm__(".include \"pvm_asm.inc\"\n");
 #include "gic.h"
 #include "bridge.h"
 #include "cli.h"
+#include "hvc.h"
+#include "print.h"
 
 #define BRIDGE_BASE 0x67000000UL
 #define ISR_TABLE_MAX 8
@@ -76,9 +78,15 @@ static void __attribute__((noreturn)) idle() {
 
 void __attribute__((noreturn, used)) boot_start() {
 
-  int val;
+  long ret;
 
   arm64_disable_dcache();
+
+  ret = pkvmi_page_init();
+
+  if (ret)
+    print_err("pkvmi init", ret);
+
   cli_print_tag();
   init_boot();
 

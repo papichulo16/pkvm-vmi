@@ -1,6 +1,5 @@
 
 extern struct pkvm_module_ops* ops;
-extern void* shared_page;
 extern void* kimage_voff;
 
 void pkvmi_pvm_hvc(struct kvm_cpu_context *ctx);
