@@ -24,11 +24,13 @@ g_usr_crt_end := $(MUSL)/lib/libc.a $(RT_BUILTINS) $(MUSL)/lib/crtn.o
 
 # the pVM guest has no OS under it, so it stays freestanding
 g_pvm_cflags := --target=aarch64-linux-gnu -O2 -static -nostdlib -ffreestanding \
-	-fno-builtin -fno-stack-protector -fno-zero-initialized-in-bss -mgeneral-regs-only -fuse-ld=lld -isystem $(KDIR)/usr/include
+	-fno-builtin -fno-stack-protector -fno-zero-initialized-in-bss -mgeneral-regs-only -mstrict-align -fuse-ld=lld -isystem $(KDIR)/usr/include
 
+g_cli_src := $(sort $(wildcard $(CURDIR)/src/impl/cli/*.c))
 g_utils_src := $(sort $(wildcard $(CURDIR)/src/impl/utils/*.c))
 g_local_src := $(sort $(wildcard $(CURDIR)/src/impl/vmi/usr/*.c))
-g_pvm_src := $(CURDIR)/src/impl/insp-vm/pvm/pvm.c $(filter-out %/pvm.c,$(sort $(wildcard $(CURDIR)/src/impl/insp-vm/pvm/*.c)))
+g_pvm_src := $(CURDIR)/src/impl/insp-vm/pvm/pvm.c $(filter-out %/pvm.c,$(sort $(wildcard $(CURDIR)/src/impl/insp-vm/pvm/*.c))) \
+	$(g_cli_src) $(CURDIR)/src/impl/utils/print.c
 g_bridge_src := $(sort $(wildcard $(CURDIR)/src/impl/insp-vm/vmm/*.c $(CURDIR)/src/impl/insp-vm/utils/*.c))
 
 g_usr_bin_local := userspace
@@ -45,16 +47,16 @@ bridge:
 module:
 	$(MAKE) -C $(KDIR) M=$(CURDIR)/src ARCH=arm64 LLVM=$(LLVM) PKVMI_MODE=$(PKVMI_MODE) modules
 
-userspace: $(g_local_src) $(g_utils_src) $(wildcard $(CURDIR)/src/intf/utils/*.h)
-	clang $(g_usr_cflags) -I src/intf -I src/intf/utils -o $@ $(g_usr_crt_begin) $(g_local_src) $(g_utils_src) $(g_usr_crt_end)
+userspace: $(g_local_src) $(g_cli_src) $(g_utils_src) $(wildcard $(CURDIR)/src/intf/*.h $(CURDIR)/src/intf/cli/*.h $(CURDIR)/src/intf/utils/*.h)
+	clang $(g_usr_cflags) -I src/intf -I src/intf/cli -I src/intf/utils -o $@ $(g_usr_crt_begin) $(g_local_src) $(g_cli_src) $(g_utils_src) $(g_usr_crt_end)
 
 insp-vmm: $(g_bridge_src) $(g_utils_src) $(wildcard $(CURDIR)/src/intf/insp-vm/vmm/*.h $(CURDIR)/src/intf/insp-vm/utils/*.h $(CURDIR)/src/intf/utils/*.h)
 	clang $(g_usr_cflags) -I src/intf -I src/intf/insp-vm/vmm -I src/intf/insp-vm/utils -I src/intf/utils -o $@ $(g_usr_crt_begin) $(g_bridge_src) $(g_utils_src) $(g_usr_crt_end)
 
 # pvm.o is a flat binary, not an ELF: insp-vmm copies it byte for byte to guest
 # address 0, so the first instruction has to be the first byte of the file
-pvm.o: $(g_pvm_src) $(wildcard $(CURDIR)/src/intf/insp-vm/pvm/*.h)
-	clang $(g_pvm_cflags) -I src/impl/insp-vm/pvm -I src/intf/insp-vm/pvm -Wl,--image-base=0 -Wl,-Ttext=0 -Wl,-e,0 -Wl,--build-id=none -o $@.elf $(g_pvm_src)
+pvm.o: $(g_pvm_src) $(wildcard $(CURDIR)/src/intf/*.h $(CURDIR)/src/intf/cli/*.h $(CURDIR)/src/intf/utils/*.h $(CURDIR)/src/intf/insp-vm/pvm/*.h)
+	clang $(g_pvm_cflags) -I src/impl/insp-vm/pvm -I src/intf/insp-vm/pvm -I src/intf -I src/intf/cli -I src/intf/utils -Wl,--image-base=0 -Wl,-Ttext=0 -Wl,-e,0 -Wl,--build-id=none -o $@.elf $(g_pvm_src)
 	llvm-objcopy -O binary -j .text -j .rodata -j .data $@.elf $@
 	rm -f $@.elf
 

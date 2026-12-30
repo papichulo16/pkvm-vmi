@@ -62,11 +62,8 @@ void bridge_device_write(unsigned long off, unsigned long val) {
 
   g_bridge_out[off] = c;
 
-  if (!c) {
-
+  if (!c)
     print(g_bridge_out);
-    print("\n");
-  }
 
 out:
   return;

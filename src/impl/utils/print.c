@@ -1,25 +1,8 @@
-#include <unistd.h>
-
 #include "print.h"
-
-static unsigned long str_len(const char *s) {
-
-	unsigned long len = 0;
-
-	while (s[len])
-		len++;
-
-	return len;
-}
-
-void print(const char *str) {
-
-	write(1, str, str_len(str));
-}
 
 void print_hex(unsigned long v) {
 
-	char buf[18];
+	char buf[19];
 	int i;
 
 	buf[0] = '0';
@@ -31,7 +14,9 @@ void print_hex(unsigned long v) {
 		buf[2 + i] = nib < 10 ? '0' + nib : 'a' + nib - 10;
 	}
 
-	write(1, buf, sizeof(buf));
+	buf[18] = 0;
+
+	print(buf);
 }
 
 void print_err(const char *what, long err) {

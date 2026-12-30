@@ -3,6 +3,7 @@ __asm__(".include \"pvm_asm.inc\"\n");
 #include <stddef.h>
 #include "gic.h"
 #include "bridge.h"
+#include "cli.h"
 
 #define BRIDGE_BASE 0x67000000UL
 #define ISR_TABLE_MAX 8
@@ -78,6 +79,7 @@ void __attribute__((noreturn, used)) boot_start() {
   int val;
 
   arm64_disable_dcache();
+  cli_print_tag();
   init_boot();
 
   //*((volatile unsigned int *) BRIDGE_BASE) = 0x41;

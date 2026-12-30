@@ -249,8 +249,6 @@ void pkvmi_pvm_hvc(struct kvm_cpu_context *ctx) {
       cpu_reg(ctx, 1) = 1;
       break;
   }
-
-  cpu_reg(ctx, 0) = 69;
 }
 
 int pkvmi_init(struct pkvm_module_ops* _ops) {
