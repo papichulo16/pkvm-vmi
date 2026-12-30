@@ -4,8 +4,8 @@
 #include "el2.h"
 
 #define SCAN_SIZE SZ_16M
-#define SYMS_MIN  1000
-#define SYMS_MAX  1000000
+#define SYMS_MIN 1000
+#define SYMS_MAX 1000000
 #define NR_TOKENS 256
 
 static phys_addr_t g_offsets_pa;

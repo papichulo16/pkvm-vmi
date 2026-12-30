@@ -5,11 +5,15 @@
 #include "pkvmi_args.h"
 #include "pkvmi_err.h"
 
+#define PVM_HVC_ID 67
+#define EC_HVC64 0x16
+
 struct pkvm_module_ops* ops;
 
 static void** p_vm_table;
 static void* vm_table;
 static void** pvm_exit_handlers;
+static bool (*g_orig_pvm_hvc)(struct kvm_vcpu*, u64*);
 void* kimage_voff;
 
 void* shared_page;
@@ -122,7 +126,7 @@ end:
   return ret;
 }
 
-static int init_sym_search() {
+static int init_sym_search(void) {
 
   int ret = sym_find_kallsyms();
 
@@ -141,7 +145,28 @@ static int init_sym_search() {
 
   ret = find_sym_hva("__kvm_nvhe_pvm_exit_handlers", &pvm_exit_handlers);
 
+end:
+  return ret;
+}
 
+static bool pvm_hvc_hook(struct kvm_vcpu* vcpu, u64* exit_code) {
+
+  bool ret = true;
+
+  if (cpu_reg(&vcpu->arch.ctxt, 0) != PVM_HVC_ID)
+    ret = g_orig_pvm_hvc(vcpu, exit_code);
+
+  return ret;
+}
+
+static void hook_pvm_hvc(void) {
+
+  void** handler = ops->fixmap_map(ops->hyp_pa(&pvm_exit_handlers[EC_HVC64]));
+
+  g_orig_pvm_hvc = *handler;
+  *handler = pvm_hvc_hook;
+
+  ops->fixmap_unmap();
 }
 
 void pkvmi_hvc(struct kvm_cpu_context *ctx) {
@@ -230,6 +255,11 @@ int pkvmi_init(struct pkvm_module_ops* _ops) {
 
   ops = _ops;
   ret = init_sym_search();
+
+  if (ret)
+    goto end;
+
+  hook_pvm_hvc();
 
 end:
   return ret;
