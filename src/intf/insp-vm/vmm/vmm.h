@@ -10,8 +10,8 @@ struct vmm_device {
   unsigned long paddr;
   size_t size;
 
-  void (*read)(void* arg, unsigned long off);
-  void (*write)(void* arg, unsigned long off, unsigned long val);
+  unsigned long (*read)(unsigned long off);
+  void (*write)(unsigned long off, unsigned long val);
 };
 
 #endif

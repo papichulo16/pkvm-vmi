@@ -3,6 +3,7 @@
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <sys/ioctl.h>
 #include <sys/mman.h>
 #include <unistd.h>
@@ -41,11 +42,13 @@ struct vmm_device devices[] = {
   }
 };
 
-static void vmm_handle_mmio_exit(msgq_t* q, struct kvm_run* run) {
+static void vmm_handle_mmio_exit(struct kvm_run* run) {
 
   unsigned long gpa = run->mmio.phys_addr; 
   unsigned char* data = run->mmio.data;
   struct vmm_device* dev;
+  unsigned long off;
+  unsigned long val;
 
   for (int i = 0; i < (int) (sizeof(devices) / sizeof(struct vmm_device)); i++) {
 
@@ -53,14 +56,20 @@ static void vmm_handle_mmio_exit(msgq_t* q, struct kvm_run* run) {
 
     if (!dev)
       continue;
-
     if(gpa < dev->paddr || gpa >= (dev->paddr + dev->size))
       continue;
 
-    if (run->mmio.is_write && dev->write)
-      dev->write(q, gpa, *(unsigned long *) data);
-    else if (dev->read)
-      dev->read(q, gpa);
+    off = gpa - dev->paddr;
+
+    if (run->mmio.is_write && dev->write){
+
+      dev->write(off, *(unsigned long *) data);
+    }
+    else if (dev->read) {
+
+      val = dev->read(off);
+      memcpy(data, &val, run->mmio.len);
+    }
 
     break;
   }
@@ -74,23 +83,25 @@ static void* vmm_irq_thread(void* arg) {
   while (1) {
 
     msg = msgq_deq(ctx->q);
-    free(msg); // temporary
-    
+    bridge_load_msg(msg);
+
     if (kvm_set_irq_line(ctx->vm_fd, PVM_BRIDGE_INTID, 1) < 0)
       print_err("KVM_IRQ_LINE", -errno);
 
     kvm_set_irq_line(ctx->vm_fd, PVM_BRIDGE_INTID, 0);
+
+    bridge_wait_msg();
   }
 
   return NULL;
 }
 
-static int vmm_handle_vm_exit(msgq_t* q, struct kvm_run* run, int vm_fd) {
+static int vmm_handle_vm_exit(struct kvm_run* run, int vm_fd) {
 
   switch (run->exit_reason) {
 
     case KVM_EXIT_MMIO:
-      vmm_handle_mmio_exit(q, run);
+      vmm_handle_mmio_exit(run);
       break;
 
     case KVM_EXIT_HLT:
@@ -105,6 +116,8 @@ static int vmm_handle_vm_exit(msgq_t* q, struct kvm_run* run, int vm_fd) {
   return 0;
 }
 
+// this function is disgusting, ill redo it later
+// i say that but never do
 static long pvm_init_mem(int kvm_fd, int vm_fd) {
 
   unsigned long size;
@@ -288,6 +301,7 @@ void vmm_run_pvm(msgq_t* q, int kvm_fd, int vm_fd) {
   if (pvm_init_perif(vm_fd))
     goto out;
 
+  bridge_init();
   pthread_create(&irq_tid, NULL, vmm_irq_thread, &ctx);
 
   print("running...\n");
@@ -296,7 +310,7 @@ void vmm_run_pvm(msgq_t* q, int kvm_fd, int vm_fd) {
 
     kvm_run_vcpu(vcpu_fd);
 
-    if (vmm_handle_vm_exit(q, run, vm_fd))
+    if (vmm_handle_vm_exit(run, vm_fd))
       break;
   }
 

@@ -3,10 +3,29 @@
 
 #define BRIDGE_BASE 0x67000000UL
 
+char g_bridge_buf[BRIDGE_BUF_SIZE];
+
+static void bridge_copy(char* addr) {
+
+  for (int i = 0; addr[i] && i < BRIDGE_BUF_SIZE; i++)
+    g_bridge_buf[i] = addr[i];
+}
+
+static void bridge_buf_print() {
+
+  int i;
+
+  for (i = 0; i <= BRIDGE_BUF_SIZE && g_bridge_buf[i]; i++) 
+    ((char *) BRIDGE_BASE)[i] = g_bridge_buf[i]; 
+
+  // signals the device bridge the end of message
+  ((char *) BRIDGE_BASE)[i] = '\0'; 
+} 
+
 void bridge_isr_handler(void* sp) {
 
-  *((volatile unsigned int *) BRIDGE_BASE) = 67;
+  bridge_copy((char *) BRIDGE_BASE);
+  bridge_buf_print();
 
   gic_unmask_irq(BRIDGE_IRQ);
 }
-

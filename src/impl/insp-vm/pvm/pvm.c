@@ -80,7 +80,7 @@ void __attribute__((noreturn, used)) boot_start() {
   arm64_disable_dcache();
   init_boot();
 
-  *((volatile unsigned int *) BRIDGE_BASE) = 67;
+  //*((volatile unsigned int *) BRIDGE_BASE) = 0x41;
 
   idle();
 }
